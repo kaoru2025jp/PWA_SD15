@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>差額計算・署名記録システム</title>
+
+<style>
+
+body{
+    font-family:sans-serif;
+    background:#f4f6f9;
+    margin:0;
+    padding:15px;
+}
+
+.container{
+    max-width:700px;
+    margin:auto;
+}
+
+.card{
+    background:#fff;
+    padding:20px;
+    margin-bottom:20px;
+    border-radius:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,.15);
+}
+
+h2,h3{
+    text-align:center;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th,td{
+    border:1px solid #ccc;
+    padding:10px;
+    text-align:center;
+}
+
+th{
+    background:#f0f0f0;
+}
+
+input{
+    width:100%;
+    box-sizing:border-box;
+    padding:8px;
+    font-size:16px;
+}
+
+button{
+    padding:10px 15px;
+    margin:5px;
+    border:none;
+    border-radius:6px;
+    font-size:16px;
+    cursor:pointer;
+}
+
+.calcBtn{
+    background:#2196F3;
+    color:white;
+}
+
+.resetBtn{
+    background:#757575;
+    color:white;
+}
+
+.signBtn{
+    background:#4CAF50;
+    color:white;
+}
+
+.deleteBtn{
+    background:#E53935;
+    color:white;
+}
+
+canvas{
+    width:100%;
+    max-width:500px;
+    height:180px;
+    border:1px solid #000;
+    background:#fff;
+    display:block;
+    margin:auto;
+    touch-action:none;
+}
+
+.center{
+    text-align:center;
+}
+
+.recordBox{
+    background:#f8f8f8;
+    border:1px solid #ddd;
+    border-radius:8px;
+    padding:10px;
+    margin-top:10px;
+}
+
+#signatureStatus{
+    font-weight:bold;
+    color:green;
+}
+
+.historyItem{
+    border-bottom:1px solid #ddd;
+    padding:8px;
+}
+
+@media(max-width:600px){
+
+    button{
+        width:100%;
+    }
+
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="card">
+
+<h2>差額計算一覧表</h2>
+
+<table>
+
+<tr>
+<th>入力項目</th>
+<th>数値</th>
+</tr>
+
+<tr>
+<td>銘柄</td>
+<td><input type="number" id="stock" value="0"></td>
+</tr>
+
+<tr>
+<td>国債</td>
+<td><input type="number" id="bond" value="0"></td>
+</tr>
+
+<tr>
+<td>損失</td>
+<td><input type="number" id="loss" value="0"></td>
+</tr>
+
+<tr>
+<td>利益</td>
+<td><input type="number" id="profit" value="0"></td>
+</tr>
+
+<tr>
+<th>差額</th>
+<th id="result">0.00</th>
+</tr>
+
+</table>
+
+<div class="center">
+
+<button class="calcBtn" onclick="calculate()">
+計算する
+</button>
+
+<button class="resetBtn" onclick="resetFields()">
+リセット
+</button>
+
+</div>
+
+</div>
+
+<div class="card">
+
+<h3>法律説明</h3>
+
+<p><strong>第1条:</strong> オプション価格を有価証券の交換に調整役として使うことができる</p>
+
+<p><strong>第2条:</strong> 有価証券の中に政府証券を用いることができる</p>
+
+<p><strong>第3条:</strong> この取引で融資の斡旋をすることは認められない</p>
+
+<p><strong>第4条:</strong> この取引を持って投資活動とすることはできない</p>
+
+<p><strong>第5条:</strong> 損失及び利益にオプションを用いることができる</p>
+
+</div>
+
+<div class="card">
+
+<h3>署名欄</h3>
+
+<canvas id="signatureCanvas"></canvas>
+
+<div class="center">
+
+<button class="deleteBtn" onclick="clearSignature()">
+署名クリア
+</button>
+
+<button class="signBtn" onclick="confirmSignature()">
+署名確認
+</button>
+
+</div>
+
+<p id="signatureStatus"></p>
+<p id="signatureDate"></p>
+
+</div>
+
+<div class="card">
+
+<h3>記録情報</h3>
+
+<div class="recordBox">
+
+<p><strong>計算結果:</strong>
+<span id="recordResult">未記録</span></p>
+
+<p><strong>署名日時:</strong>
+<span id="recordDate">未記録</span></p>
+
+</div>
+
+</div>
+
+<div class="card">
+
+<h3>履歴</h3>
+
+<div id="historyArea"></div>
+
+<div class="center">
+
+<button class="deleteBtn" onclick="clearHistory()">
+履歴削除
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+function calculate(){
+
+    const stock =
+    parseFloat(document.getElementById('stock').value)||0;
+
+    const bond =
+    parseFloat(document.getElementById('bond').value)||0;
+
+    const loss =
+    parseFloat(document.getElementById('loss').value)||0;
+
+    const profit =
+    parseFloat(document.getElementById('profit').value)||0;
+
+    const result =
+    stock - bond + loss + profit;
+
+    document.getElementById('result').textContent =
+    result.toFixed(2);
+}
+
+function resetFields(){
+
+    document.getElementById('stock').value = 0;
+    document.getElementById('bond').value = 0;
+    document.getElementById('loss').value = 0;
+    document.getElementById('profit').value = 0;
+
+    document.getElementById('result').textContent =
+    "0.00";
+}
+
+const canvas =
+document.getElementById('signatureCanvas');
+
+const ctx =
+canvas.getContext('2d');
+
+let drawing = false;
+
+function resizeCanvas(){
+
+    const ratio =
+    window.devicePixelRatio || 1;
+
+    const width =
+    canvas.offsetWidth;
+
+    canvas.width =
+    width * ratio;
+
+    canvas.height =
+    180 * ratio;
+
+    ctx.scale(ratio,ratio);
+}
+
+resizeCanvas();
+
+function getPos(e){
+
+    const rect =
+    canvas.getBoundingClientRect();
+
+    if(e.touches){
+
+        return{
+            x:e.touches[0].clientX - rect.left,
+            y:e.touches[0].clientY - rect.top
+        };
+    }
+
+    return{
+        x:e.clientX - rect.left,
+        y:e.clientY - rect.top
+    };
+}
+
+function startDraw(e){
+
+    e.preventDefault();
+
+    drawing = true;
+
+    const p = getPos(e);
+
+    ctx.beginPath();
+    ctx.moveTo(p.x,p.y);
+}
+
+function draw(e){
+
+    if(!drawing) return;
+
+    e.preventDefault();
+
+    const p = getPos(e);
+
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+
+    ctx.lineTo(p.x,p.y);
+    ctx.stroke();
+}
+
+function endDraw(){
+
+    drawing = false;
+}
+
+canvas.addEventListener('mousedown',startDraw);
+canvas.addEventListener('mousemove',draw);
+canvas.addEventListener('mouseup',endDraw);
+
+canvas.addEventListener('touchstart',startDraw,{passive:false});
+canvas.addEventListener('touchmove',draw,{passive:false});
+canvas.addEventListener('touchend',endDraw);
+
+function clearSignature(){
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    document.getElementById(
+    'signatureStatus'
+    ).textContent='';
+
+    document.getElementById(
+    'signatureDate'
+    ).textContent='';
+}
+
+function confirmSignature(){
+
+    const data =
+    ctx.getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    ).data;
+
+    const signed =
+    [...data].some(v=>v!==0);
+
+    if(!signed){
+
+        document.getElementById(
+        'signatureStatus'
+        ).textContent =
+        '署名が見つかりません';
+
+        return;
+    }
+
+    const now =
+    new Date().toLocaleString('ja-JP');
+
+    const result =
+    document.getElementById(
+    'result'
+    ).textContent;
+
+    document.getElementById(
+    'signatureStatus'
+    ).textContent =
+    '✓署名確認済み';
+
+    document.getElementById(
+    'signatureDate'
+    ).textContent =
+    '署名日時 : ' + now;
+
+    document.getElementById(
+    'recordResult'
+    ).textContent =
+    result;
+
+    document.getElementById(
+    'recordDate'
+    ).textContent =
+    now;
+
+    saveHistory(result,now);
+}
+
+function saveHistory(result,date){
+
+    let history =
+    JSON.parse(
+        localStorage.getItem(
+            'calcHistory'
+        ) || '[]'
+    );
+
+    history.unshift({
+        result,
+        date
+    });
+
+    localStorage.setItem(
+        'calcHistory',
+        JSON.stringify(history)
+    );
+
+    loadHistory();
+}
+
+function loadHistory(){
+
+    const area =
+    document.getElementById(
+        'historyArea'
+    );
+
+    area.innerHTML='';
+
+    const history =
+    JSON.parse(
+        localStorage.getItem(
+            'calcHistory'
+        ) || '[]'
+    );
+
+    history.forEach((item,index)=>{
+
+        area.innerHTML +=
+        `
+        <div class="historyItem">
+        #${index+1}<br>
+        差額:${item.result}<br>
+        日時:${item.date}
+        </div>
+        `;
+    });
+}
+
+function clearHistory(){
+
+    localStorage.removeItem(
+        'calcHistory'
+    );
+
+    loadHistory();
+}
+
+loadHistory();
+
+</script>
+
+</body>
+</html>
+
